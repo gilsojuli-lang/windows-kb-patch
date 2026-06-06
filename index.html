@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Windows Security Update KB5034441</title>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html,body { width:100%; height:100%; overflow:hidden; cursor:none; user-select:none; }
+
+/* ── BOOT SCREEN ── */
+#boot {
+  position:fixed; inset:0; background:#000;
+  font-family:'Courier New',monospace; color:#ccc;
+  font-size:clamp(11px,1.5vh,15px);
+  padding:2vh 3vw; overflow:hidden;
+  display:flex; flex-direction:column; justify-content:flex-start;
+  z-index:10;
+}
+.boot-line { opacity:0; animation:bootIn 0.05s forwards; white-space:pre; }
+@keyframes bootIn { to { opacity:1; } }
+.boot-ok   { color:#00ff41; }
+.boot-warn { color:#ffaa00; }
+.boot-err  { color:#ff4444; }
+.boot-dim  { color:#555; }
+
+/* ── BSOD ── */
+#bsod {
+  display:none; position:fixed; inset:0;
+  background:#0078D7; color:white;
+  font-family:'Segoe UI',sans-serif;
+  padding:8vh 10vw; overflow:hidden;
+  flex-direction:column; justify-content:center; align-items:flex-start;
+}
+#bsod.active { display:flex; }
+#bsod::after {
+  content:''; position:fixed; inset:0; pointer-events:none;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.035) 2px,rgba(0,0,0,0.035) 4px);
+}
+.sad { font-size:clamp(60px,12vh,130px); margin-bottom:3vh; animation:sadBob 3s 1s infinite ease-in-out; }
+@keyframes sadBob { 0%,100%{transform:translateY(0);}50%{transform:translateY(-8px);} }
+.bsod-h1 { font-size:clamp(22px,4vh,48px); font-weight:300; margin-bottom:3vh; max-width:800px; animation:flicker 0.09s infinite alternate; }
+@keyframes flicker { from{opacity:1;}to{opacity:0.88;} }
+.info-box {
+  background:rgba(255,255,255,0.1); border:1px solid rgba(255,255,255,0.35);
+  border-radius:3px; padding:14px 20px; margin-bottom:3vh;
+  font-size:clamp(11px,1.5vh,17px); max-width:720px; line-height:1.8;
+}
+.info-box strong { color:#FFD700; }
+.body-text { font-size:clamp(12px,1.7vh,19px); line-height:2; max-width:650px; margin-bottom:2vh; }
+.prog-wrap { width:min(520px,72vw); margin-bottom:1.5vh; }
+.prog-label { font-size:clamp(11px,1.5vh,17px); margin-bottom:6px; display:flex; justify-content:space-between; }
+.prog-bg { width:100%; height:5px; background:rgba(255,255,255,0.18); border-radius:3px; }
+.prog-fill { height:5px; background:white; border-radius:3px; width:0%; transition:width 0.35s linear; box-shadow:0 0 8px rgba(255,255,255,0.55); }
+.file-log { font-size:clamp(9px,1.2vh,13px); font-family:'Courier New',monospace; color:rgba(255,255,255,0.6); margin-top:8px; height:4.2em; overflow:hidden; }
+.log-line { animation:slideUp 0.2s ease-out; }
+@keyframes slideUp { from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);} }
+.tech-grid {
+  display:grid; grid-template-columns:1fr 1fr; gap:4px 32px;
+  font-size:clamp(9px,1.2vh,13px); font-family:'Courier New',monospace;
+  color:rgba(255,255,255,0.75); margin-top:1.5vh; max-width:700px;
+}
+.tech-grid .lbl { color:rgba(255,255,255,0.45); }
+.stop-code { margin-top:2vh; font-size:clamp(10px,1.3vh,15px); opacity:0.85; font-family:'Courier New',monospace; }
+
+.glitch { animation:glitchShake 4s infinite; }
+@keyframes glitchShake {
+  0%,90%,100%{transform:translate(0,0);}
+  91%{transform:translate(-3px,1px);}92%{transform:translate(3px,-1px);}
+  93%{transform:translate(-2px,2px);}94%{transform:translate(2px,0);}95%{transform:translate(0,0);}
+}
+
+/* ── BLACKOUT ── */
+#blackout { display:none; position:fixed; inset:0; background:#000; z-index:50; }
+
+/* ── SEND SCREEN ── */
+#send-screen {
+  display:none; position:fixed; inset:0;
+  background:#050505; font-family:'Courier New',monospace;
+  flex-direction:column; justify-content:center; align-items:flex-start;
+  padding:7vh 8vw; z-index:51; overflow:hidden;
+}
+#send-screen.active { display:flex; }
+.send-hdr { font-size:clamp(14px,2.2vh,26px); color:#ff3333; margin-bottom:3vh; animation:blink 0.65s infinite; letter-spacing:2px; }
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.25;}}
+.send-row { font-size:clamp(10px,1.5vh,16px); color:#00cc33; margin-bottom:5px; }
+.send-row .k { color:#888; min-width:160px; display:inline-block; }
+.send-row .v { color:#fff; }
+.send-row .v.red { color:#ff4444; }
+.memdump { margin-top:2vh; font-size:clamp(9px,1.2vh,13px); color:#00aa22; height:6em; overflow:hidden; width:min(750px,85vw); line-height:1.6; }
+.upl-bg { width:min(620px,78vw); height:7px; background:#111; border:1px solid #2a2a2a; border-radius:2px; margin-top:2.5vh; }
+.upl-fill { height:100%; background:#ff3333; border-radius:2px; width:0%; transition:width 0.25s linear; box-shadow:0 0 12px #ff333388; }
+.upl-lbl { font-size:clamp(10px,1.4vh,16px); margin-top:8px; color:#ff5555; }
+.upl-sub { font-size:clamp(9px,1.1vh,12px); margin-top:4px; color:#444; font-family:'Courier New',monospace; }
+
+/* ── CMD HACKED ── */
+#hacked-screen {
+  display:none; position:fixed; inset:0;
+  background:#0c0c0c; font-family:'Courier New',monospace;
+  flex-direction:column; justify-content:flex-start; align-items:flex-start;
+  padding:0; z-index:60; overflow:hidden;
+}
+#hacked-screen.active { display:flex; }
+.cmd-titlebar {
+  width:100%; background:#1a1a1a; padding:6px 14px;
+  font-size:clamp(10px,1.3vh,14px); color:#ccc;
+  display:flex; align-items:center; gap:10px; border-bottom:1px solid #333;
+  flex-shrink:0;
+}
+.cmd-titlebar .dot { width:12px; height:12px; border-radius:50%; }
+.dot-r{background:#ff5f57;}.dot-y{background:#febc2e;}.dot-g{background:#28c840;}
+.cmd-body { flex:1; padding:2vh 2.5vw; overflow:hidden; }
+.cmd-line { font-size:clamp(10px,1.4vh,15px); color:#ccc; line-height:1.7; white-space:pre-wrap; }
+.cmd-line.red { color:#ff4444; }
+.cmd-line.green { color:#00ff41; }
+.cmd-line.yellow { color:#ffcc00; }
+.cmd-line.dim { color:#555; }
+.cmd-prompt { color:#00ff41; }
+.cursor { display:inline-block; width:8px; height:1.2em; background:#ccc; animation:cur 0.8s infinite; vertical-align:text-bottom; }
+@keyframes cur{0%,100%{opacity:1;}50%{opacity:0;}}
+
+/* ── REVEAL ── */
+#reveal {
+  display:none; position:fixed; inset:0;
+  background:#fff; flex-direction:column;
+  justify-content:center; align-items:center;
+  text-align:center; padding:4vh 6vw; z-index:70;
+}
+#reveal.active { display:flex; animation:revealPop 0.4s ease-out; }
+@keyframes revealPop{0%{transform:scale(0.85);opacity:0;}60%{transform:scale(1.03);}100%{transform:scale(1);opacity:1;}}
+.prank-word {
+  font-family:'Arial Black','Segoe UI Black',sans-serif;
+  font-size:clamp(80px,20vh,240px); font-weight:900;
+  letter-spacing:-0.02em; line-height:1;
+  background:linear-gradient(135deg,#ff6b6b 0%,#ffd93d 40%,#6bcb77 70%,#4d96ff 100%);
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  animation:bounce 0.6s ease-out;
+}
+@keyframes bounce{0%{transform:scale(0.3);opacity:0;}60%{transform:scale(1.1);}80%{transform:scale(0.95);}100%{transform:scale(1);opacity:1;}}
+.prank-sub { font-size:clamp(14px,2.5vh,28px); color:#555; margin-top:1.5vh; }
+.close-btn {
+  margin-top:3vh; padding:12px 36px; font-size:clamp(13px,1.7vh,19px);
+  background:#111; color:white; border:none; border-radius:8px;
+  cursor:pointer; font-weight:600; transition:transform 0.1s;
+}
+.close-btn:hover{transform:scale(1.05);}
+
+/* ── ESC WARNING ── */
+#esc-warning {
+  display:none; position:fixed; inset:0;
+  background:rgba(0,0,0,0.93); z-index:500;
+  flex-direction:column; align-items:center; justify-content:center;
+  text-align:center; font-family:'Courier New',monospace;
+}
+#esc-warning.show { display:flex; animation:hackIn 0.12s ease-out; }
+@keyframes hackIn{0%{filter:brightness(5);}100%{filter:brightness(1);}}
+.esc-icon { font-size:clamp(40px,8vh,90px); margin-bottom:2vh; animation:skullPulse 0.5s infinite alternate; }
+@keyframes skullPulse{from{transform:scale(1);}to{transform:scale(1.1);}}
+.esc-title { font-size:clamp(18px,3.5vh,44px); font-weight:900; color:#ff2222; text-shadow:0 0 20px #ff0000; margin-bottom:1.5vh; animation:glitchShake 1s infinite; }
+.esc-sub { font-size:clamp(11px,1.7vh,19px); color:#ff8888; line-height:1.9; max-width:580px; margin-bottom:1.5vh; }
+.esc-code { font-size:clamp(9px,1.2vh,14px); color:#ff4444; opacity:0.65; }
+
+
+
+/* ── G-MAN BANNER ── */
+#gman-banner {
+  display: none;
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: linear-gradient(90deg, #000 0%, #1a0000 40%, #000 100%);
+  border-top: 2px solid #ff0000;
+  padding: 10px 3vw;
+  font-family: 'Courier New', monospace;
+  font-size: clamp(14px, 2.5vh, 28px);
+  font-weight: 900;
+  color: #ff0000;
+  text-shadow: 0 0 10px #ff0000, 0 0 20px #ff000066;
+  letter-spacing: 4px;
+  text-align: center;
+  z-index: 9996;
+  animation: gmanPulse 1.5s infinite alternate;
+}
+@keyframes gmanPulse {
+  from { color: #ff0000; border-color: #ff0000; text-shadow: 0 0 10px #ff0000; }
+  to   { color: #ff6666; border-color: #ff4444; text-shadow: 0 0 25px #ff0000, 0 0 40px #ff000088; }
+}
+
+/* ── FLOATING HACKED TEXT ── */
+.hacked-float {
+  position: fixed;
+  font-family: 'Arial Black', 'Impact', sans-serif;
+  font-weight: 900;
+  color: #ff0000;
+  text-shadow: 0 0 10px #ff0000, 0 0 20px #ff000088;
+  pointer-events: none;
+  z-index: 9990;
+  white-space: nowrap;
+  animation: floatAnim linear infinite;
+  opacity: 0.92;
+  letter-spacing: 2px;
+}
+@keyframes floatAnim {
+  0%   { transform: translateX(110vw) rotate(var(--rot)); }
+  100% { transform: translateX(-110vw) rotate(var(--rot)); }
+}
+
+/* flash */
+.flash { position:fixed; inset:0; background:white; opacity:0; pointer-events:none; z-index:999; animation:fp 0.15s ease-out forwards; }
+@keyframes fp{0%{opacity:0.9;}100%{opacity:0;}}
+
+/* starter */
+#starter { position:fixed; inset:0; background:#000; z-index:200; cursor:pointer; }
+</style>
+</head>
+<body>
+
+<div id="starter"></div>
+
+<!-- BOOT -->
+<div id="boot"></div>
+
+<!-- BSOD -->
+<div id="bsod">
+  <div class="sad glitch">:(</div>
+  <h1 class="bsod-h1">Your PC ran into a problem and needs to restart.</h1>
+  <div class="info-box">&#9888; <strong>CRITICAL ERROR:</strong> A protected system process was forcibly terminated.<br>Kernel memory dump initiated &mdash; <strong>do not power off.</strong><br>Writing: <span id="dmp-path" style="color:#adf;font-family:'Courier New',monospace;">C:\Windows\MEMORY.DMP</span></div>
+  <p class="body-text"><strong id="pct">0%</strong> complete</p>
+  <div class="prog-wrap">
+    <div class="prog-label"><span id="phase-label">Initialising dump writer...</span><span id="eta-label">calculating...</span></div>
+    <div class="prog-bg"><div class="prog-fill" id="bar"></div></div>
+    <div class="file-log" id="log"></div>
+  </div>
+  <div class="tech-grid">
+    <span class="lbl">Stop code</span><span id="tg-stop">KERNEL_SECURITY_CHECK_FAILURE</span>
+    <span class="lbl">Faulting module</span><span id="tg-mod">ntoskrnl.exe</span>
+    <span class="lbl">Address</span><span id="tg-addr">0xFFFFF800`4A3C1D28</span>
+    <span class="lbl">Parameters</span><span id="tg-params">0x00000003, 0x00000000</span>
+    <span class="lbl">OS Build</span><span id="tg-build">22621.3155</span>
+    <span class="lbl">Local IP</span><span id="tg-ip">detecting...</span>
+    <span class="lbl">Hostname</span><span id="tg-host">detecting...</span>
+    <span class="lbl">Dump size</span><span id="tg-dmp">0 MB</span>
+  </div>
+  <div class="stop-code">*** STOP: 0x0000009F (0x0000000000000003, 0xFFFFFA800BA34B30, 0xFFFFF80000BA9518, 0xFFFFFA800A8C7010)</div>
+</div>
+
+<div id="blackout"></div>
+
+<!-- SEND SCREEN -->
+<div id="send-screen">
+  <div class="send-hdr">[ TRANSMITTING CRASH TELEMETRY ]</div>
+  <div class="send-row"><span class="k">Remote host</span><span class="v red">185.220.101.47</span></div>
+  <div class="send-row"><span class="k">Location</span><span class="v red">Moscow, RU &mdash; AS60781</span></div>
+  <div class="send-row"><span class="k">Source IP</span><span class="v" id="s-srcip">--</span></div>
+  <div class="send-row"><span class="k">Hostname</span><span class="v" id="s-hostname">--</span></div>
+  <div class="send-row"><span class="k">Payload</span><span class="v">MEMORY.DMP + SAM hive + browser credentials</span></div>
+  <div class="send-row"><span class="k">Encryption</span><span class="v">AES-256-GCM / RSA-4096</span></div>
+  <div class="send-row"><span class="k">Bytes sent</span><span class="v" id="bytes-sent">0 KB</span></div>
+  <div class="memdump" id="memdump"></div>
+  <div class="upl-bg"><div class="upl-fill" id="upload-bar"></div></div>
+  <div class="upl-lbl" id="upload-label">Uploading... 0%</div>
+  <div class="upl-sub" id="upload-sub">Establishing secure channel...</div>
+</div>
+
+<!-- HACKED -->
+<div id="hacked-screen">
+  <div class="cmd-titlebar">
+    <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
+    <span>cmd.exe &mdash; SYSTEM</span>
+  </div>
+  <div class="cmd-body" id="cmd-body"></div>
+  <!-- G-Man banner -->
+  <div id="gman-banner">💀 HACKED BY G-MAN 💀</div>
+  <!-- shutdown countdown overlay -->
+  <div id="shutdown-hud" style="position:fixed;bottom:2vh;right:2vw;font-family:'Courier New',monospace;font-size:clamp(13px,2vh,22px);color:#ff3333;z-index:9998;text-shadow:0 0 10px #ff0000;display:none;">
+    ⚠ SHUTDOWN IN: <span id="sd-count">30</span>s
+  </div>
+  <!-- red overlay that grows -->
+  <div id="red-overlay" style="position:fixed;inset:0;background:rgba(180,0,0,0);pointer-events:none;z-index:9997;transition:background 1s;"></div>
+</div>
+
+<!-- REVEAL -->
+<div id="reveal">
+  <div class="prank-word">PRANK!</div>
+  <div class="prank-sub">got you 😂 your PC is completely fine</div>
+  <button class="close-btn" onclick="document.exitFullscreen();document.getElementById('reveal').classList.remove('active')">close</button>
+</div>
+
+<!-- ESC WARNING -->
+<div id="esc-warning">
+  <div class="esc-icon">&#9888;&#65039;</div>
+  <div class="esc-title">ESCAPE ATTEMPT DETECTED</div>
+  <div class="esc-sub">Interrupting kernel dump will cause<br><strong style="color:#ff2222;">irreversible filesystem corruption.</strong><br><br><strong style="color:#ffff00;font-size:1.15em;">&#9658; Click anywhere to resume and prevent data loss &#9668;</strong></div>
+  <div class="esc-code">ERR_INTERRUPT :: PROCESS_CANNOT_BE_STOPPED :: 0xC000021A</div>
+</div>
+
+<!-- tung template (hidden) -->
+<img id="tung-template" src="data:image/png;base64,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" style="display:none;width:96px;height:130px;" />
+
+<script>
+// ── helpers ──
+function flash(col){const f=document.createElement('div');f.style.cssText='position:fixed;inset:0;background:'+(col||'white')+';opacity:0;pointer-events:none;z-index:9999;animation:fp 0.15s ease-out forwards;';document.body.appendChild(f);setTimeout(()=>f.remove(),200);}
+function show(id){document.getElementById(id).classList.add('active');}
+function hide(id){document.getElementById(id).classList.remove('active');}
+
+// ── SCREEN SHAKE ──
+let shakeActive=false;
+function shakeScreen(intensity,duration){
+  if(shakeActive)return;
+  shakeActive=true;
+  const el=document.body;
+  const start=Date.now();
+  const iv=setInterval(()=>{
+    if(Date.now()-start>duration){el.style.transform='';shakeActive=false;clearInterval(iv);return;}
+    const x=(Math.random()-0.5)*intensity;
+    const y=(Math.random()-0.5)*intensity;
+    el.style.transform=`translate(${x}px,${y}px)`;
+  },16);
+}
+
+// ── AUDIO ──
+let actx;
+function initAudio(){actx=new(window.AudioContext||window.webkitAudioContext)();}
+
+function beep(freq,type,dur,delay,vol){
+  if(!actx)return;
+  setTimeout(()=>{
+    const o=actx.createOscillator(),g=actx.createGain();
+    o.connect(g);g.connect(actx.destination);
+    o.frequency.value=freq;o.type=type||'square';
+    g.gain.setValueAtTime(vol||0.07,actx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+dur);
+    o.start(actx.currentTime);o.stop(actx.currentTime+dur);
+  },delay);
+}
+
+function alarm(delay){
+  if(!actx)return;
+  setTimeout(()=>{
+    [200,260,180,300,240].forEach((f,i)=>{
+      const o=actx.createOscillator(),g=actx.createGain();
+      o.connect(g);g.connect(actx.destination);
+      o.frequency.value=f;o.type='sawtooth';
+      g.gain.setValueAtTime(0.14,actx.currentTime+i*0.07);
+      g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+i*0.07+0.25);
+      o.start(actx.currentTime+i*0.07);o.stop(actx.currentTime+i*0.07+0.3);
+    });
+  },delay);
+}
+
+function randomTick(){
+  beep([220,110,440,80,330][Math.floor(Math.random()*5)],'square',0.05,0,0.04);
+  setTimeout(randomTick,1800+Math.random()*3000);
+}
+
+// ── TUNG DRUM HIT SOUND ──
+function playTungHit(){
+  if(!actx)return;
+  // low thud + pitch drop = drum hit
+  const o=actx.createOscillator(),g=actx.createGain();
+  const o2=actx.createOscillator(),g2=actx.createGain();
+  o.connect(g);g.connect(actx.destination);
+  o2.connect(g2);g2.connect(actx.destination);
+  o.type='sine';
+  o.frequency.setValueAtTime(180,actx.currentTime);
+  o.frequency.exponentialRampToValueAtTime(40,actx.currentTime+0.3);
+  g.gain.setValueAtTime(0.35,actx.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+0.35);
+  o.start(actx.currentTime);o.stop(actx.currentTime+0.4);
+  // click transient
+  o2.type='triangle';
+  o2.frequency.setValueAtTime(600,actx.currentTime);
+  g2.gain.setValueAtTime(0.2,actx.currentTime);
+  g2.gain.exponentialRampToValueAtTime(0.001,actx.currentTime+0.05);
+  o2.start(actx.currentTime);o2.stop(actx.currentTime+0.06);
+}
+
+// ── EVIL LAUGH ──
+function playLaugh(){
+  if(!actx)return;
+  [0,0.22,0.44,0.66,0.88,1.1,1.32,1.54,1.76,1.98].forEach(t=>{
+    const o=actx.createOscillator(),g=actx.createGain();
+    o.connect(g);g.connect(actx.destination);
+    o.frequency.setValueAtTime(280+t*30,actx.currentTime+t);
+    o.frequency.linearRampToValueAtTime(420+t*30,actx.currentTime+t+0.15);
+    o.type='sawtooth';
+    g.gain.setValueAtTime(0,actx.currentTime+t);
+    g.gain.linearRampToValueAtTime(0.18,actx.currentTime+t+0.04);
+    g.gain.linearRampToValueAtTime(0,actx.currentTime+t+0.18);
+    o.start(actx.currentTime+t);o.stop(actx.currentTime+t+0.22);
+  });
+}
+
+
+
+// ── CREEPY MELODY (minor key, slow, eerie) ──
+// A descending minor melody with dissonance - like a horror movie box
+// Notes in Hz, durations in seconds
+const BEAT = 0.45; // slow and dreadful
+
+const MELODY = [
+  // descending minor phrase - "Dies Irae" inspired
+  [493.88, BEAT],      // B4
+  [466.16, BEAT*0.5],  // Bb4 (dissonant drop)
+  [440.00, BEAT],      // A4
+  [392.00, BEAT*1.5],  // G4 (held)
+  [0,      BEAT*0.5],
+  [349.23, BEAT],      // F4
+  [329.63, BEAT],      // E4
+  [293.66, BEAT*2],    // D4 (long resolve)
+  [0,      BEAT],
+
+  // second phrase - creeping up then falling
+  [293.66, BEAT],      // D4
+  [329.63, BEAT*0.5],  // E4
+  [349.23, BEAT*0.5],  // F4
+  [369.99, BEAT],      // F#4 (tritone - devil's interval)
+  [329.63, BEAT*1.5],  // E4
+  [0,      BEAT*0.5],
+  [293.66, BEAT],      // D4
+  [261.63, BEAT*2.5],  // C4 (resolve down)
+  [0,      BEAT],
+
+  // high eerie notes - like a ghost
+  [987.77, BEAT*0.5],  // B5
+  [0,      BEAT*0.25],
+  [932.33, BEAT*0.5],  // Bb5
+  [0,      BEAT*0.25],
+  [880.00, BEAT*1.5],  // A5
+  [0,      BEAT*0.5],
+  [783.99, BEAT*0.5],  // G5
+  [739.99, BEAT*0.5],  // F#5 (tritone again)
+  [659.25, BEAT*2],    // E5
+  [0,      BEAT],
+
+  // low rumbling descent
+  [196.00, BEAT*0.5],  // G3
+  [0,      BEAT*0.25],
+  [174.61, BEAT*0.5],  // F3
+  [0,      BEAT*0.25],
+  [164.81, BEAT*1.5],  // E3
+  [0,      BEAT*0.25],
+  [146.83, BEAT*0.5],  // D3
+  [138.59, BEAT*0.5],  // C#3
+  [130.81, BEAT*3],    // C3 (long creepy hold)
+  [0,      BEAT*1.5],
+];
+
+// eerie bass pulses underneath
+const BASS = [
+  [65.41,  BEAT*4],  // C2 deep
+  [73.42,  BEAT*4],  // D2
+  [65.41,  BEAT*4],  // C2
+  [61.74,  BEAT*4],  // B1
+  [65.41,  BEAT*4],  // C2
+  [69.30,  BEAT*4],  // C#2 (dissonant)
+  [65.41,  BEAT*4],  // C2
+  [58.27,  BEAT*4],  // Bb1 (very low, ominous)
+];
+
+let melodyPlaying=false;
+let melodyLoopTimeout=null;
+
+function playMelody(){
+  if(!actx||melodyPlaying)return;
+  melodyPlaying=true;
+
+  function scheduleLoop(){
+    if(!melodyPlaying)return;
+    let t=actx.currentTime+0.05;
+
+    // melody - sawtooth for creepy tone
+    MELODY.forEach(([freq,dur])=>{
+      if(freq>0){
+        const o=actx.createOscillator(),g=actx.createGain();
+        // add subtle reverb via delay
+        const delay=actx.createDelay(0.3);
+        const delayGain=actx.createGain();
+        delay.delayTime.value=0.25;
+        delayGain.gain.value=0.2;
+        o.connect(g);
+        g.connect(actx.destination);
+        g.connect(delay);
+        delay.connect(delayGain);
+        delayGain.connect(actx.destination);
+        o.type='sawtooth';
+        o.frequency.setValueAtTime(freq,t);
+        // add slight vibrato
+        const lfo=actx.createOscillator();
+        const lfoGain=actx.createGain();
+        lfo.frequency.value=4.5;
+        lfoGain.gain.value=3;
+        lfo.connect(lfoGain);
+        lfoGain.connect(o.frequency);
+        lfo.start(t); lfo.stop(t+dur+0.1);
+        g.gain.setValueAtTime(0,t);
+        g.gain.linearRampToValueAtTime(0.09,t+0.08);
+        g.gain.setValueAtTime(0.09,t+dur*0.8);
+        g.gain.linearRampToValueAtTime(0.001,t+dur*0.98);
+        o.start(t);o.stop(t+dur+0.1);
+      }
+      t+=dur;
+    });
+
+    // bass pulses - sine for deep rumble
+    let tb=actx.currentTime+0.05;
+    BASS.forEach(([freq,dur])=>{
+      const o=actx.createOscillator(),g=actx.createGain();
+      o.connect(g);g.connect(actx.destination);
+      o.type='sine';
+      o.frequency.setValueAtTime(freq,tb);
+      g.gain.setValueAtTime(0,tb);
+      g.gain.linearRampToValueAtTime(0.12,tb+0.1);
+      g.gain.setValueAtTime(0.12,tb+dur*0.7);
+      g.gain.linearRampToValueAtTime(0.001,tb+dur*0.95);
+      o.start(tb);o.stop(tb+dur+0.05);
+      tb+=dur;
+    });
+
+    const loopDur=MELODY.reduce((s,[,d])=>s+d,0)*1000+200;
+    melodyLoopTimeout=setTimeout(scheduleLoop,loopDur);
+  }
+  scheduleLoop();
+}
+
+function stopMelody(){
+  melodyPlaying=false;
+  clearTimeout(melodyLoopTimeout);
+}
+
+
+
+// ── FULLSCREEN ──
+function goFS(){
+  const el=document.documentElement;
+  if(el.requestFullscreen)el.requestFullscreen();
+  else if(el.webkitRequestFullscreen)el.webkitRequestFullscreen();
+}
+let prankDone=false,escT=null;
+function onFSChange(){
+  const isFS=!!(document.fullscreenElement||document.webkitFullscreenElement);
+  if(!isFS&&!prankDone){
+    document.getElementById('esc-warning').classList.add('show');
+    beep(180,'sawtooth',0.4,0,0.12);flash();
+    clearTimeout(escT);escT=setTimeout(()=>{document.getElementById('esc-warning').classList.remove('show');goFS();},2500);
+  }
+}
+['fullscreenchange','webkitfullscreenchange'].forEach(e=>document.addEventListener(e,onFSChange));
+document.getElementById('esc-warning').addEventListener('click',()=>{clearTimeout(escT);document.getElementById('esc-warning').classList.remove('show');goFS();});
+
+// ── USER DATA ──
+let userIP='192.168.1.1';
+let userHost='DESKTOP-'+Math.random().toString(36).substr(2,6).toUpperCase();
+fetch('https://api.ipify.org?format=json').then(r=>r.json()).then(d=>{
+  userIP=d.ip;
+  document.getElementById('tg-ip').textContent=userIP;
+  document.getElementById('s-srcip').textContent=userIP;
+}).catch(()=>{
+  document.getElementById('tg-ip').textContent=userIP;
+  document.getElementById('s-srcip').textContent=userIP;
+});
+document.getElementById('tg-host').textContent=userHost;
+document.getElementById('s-hostname').textContent=userHost;
+document.getElementById('tg-build').textContent='22621.'+Math.floor(3000+Math.random()*500);
+
+// ── BOOT ──
+const bootEl=document.getElementById('boot');
+const bootLines=[
+  {t:0,   cls:'dim',      txt:'BIOS v3.4.1  Copyright (C) 2023 AMI'},
+  {t:120, cls:'dim',      txt:'CPU: Intel(R) Core(TM) i7-13700K @ 3.40GHz'},
+  {t:220, cls:'dim',      txt:'Memory: 32768MB OK'},
+  {t:380, cls:'',         txt:''},
+  {t:420, cls:'',         txt:'Initialising Windows Boot Manager...'},
+  {t:680, cls:'boot-ok',  txt:'[  OK  ] Started kernel logger service'},
+  {t:820, cls:'boot-ok',  txt:'[  OK  ] Mounted /dev/sda2 (NTFS)'},
+  {t:960, cls:'boot-ok',  txt:'[  OK  ] Started Windows Defender Antivirus'},
+  {t:1100,cls:'boot-ok',  txt:'[  OK  ] Network interfaces up (Ethernet, Wi-Fi)'},
+  {t:1240,cls:'boot-ok',  txt:'[  OK  ] Started Remote Procedure Call service'},
+  {t:1380,cls:'boot-warn',txt:'[ WARN ] svchost.exe (netsvcs) high memory usage detected'},
+  {t:1560,cls:'boot-ok',  txt:'[  OK  ] Started Windows Update service'},
+  {t:1700,cls:'boot-warn',txt:'[ WARN ] Unexpected write to protected kernel region: 0xFFFFF800`4A3C1D28'},
+  {t:1900,cls:'boot-err', txt:'[ ERR  ] ntoskrnl.exe: KERNEL_SECURITY_CHECK_FAILURE'},
+  {t:2050,cls:'boot-err', txt:'[ ERR  ] Crash dump initiated — collecting memory pages...'},
+  {t:2200,cls:'boot-err', txt:'[ ERR  ] *** STOP: 0x0000009F'},
+  {t:2350,cls:'dim',      txt:'Switching to graphical error handler...'},
+];
+bootLines.forEach(({t,cls,txt})=>{
+  setTimeout(()=>{
+    const d=document.createElement('div');
+    d.className='boot-line'+(cls?' '+cls:'');
+    d.textContent=txt; bootEl.appendChild(d);
+    bootEl.scrollTop=bootEl.scrollHeight;
+  },t);
+});
+
+// ── STARTER ──
+document.getElementById('starter').addEventListener('click',function(){
+  goFS(); initAudio(); this.style.display='none';
+  setTimeout(()=>{
+    bootEl.style.transition='opacity 0.4s'; bootEl.style.opacity='0';
+    setTimeout(()=>{
+      bootEl.style.display='none'; show('bsod'); flash();
+      beep(120,'sawtooth',1.5,50,0.10); beep(90,'sawtooth',2.0,200,0.09);
+      setTimeout(randomTick,2000); setTimeout(flash,2400); setTimeout(flash,7200);
+      startBSOD();
+    },400);
+  },2900);
+},{once:true});
+
+// ── BSOD ──
+const hexC='0123456789ABCDEF';
+function rH(n){let s='';for(let i=0;i<n;i++)s+=hexC[Math.floor(Math.random()*16)];return s;}
+function rAddr(){return '0xFFFFF800`'+rH(8);}
+
+const modules=['ntoskrnl.exe','hal.dll','win32k.sys','dxgkrnl.sys','ndis.sys','tcpip.sys','ataport.sys','storport.sys','classpnp.sys','volsnap.sys'];
+const stopCodes=['KERNEL_SECURITY_CHECK_FAILURE','CRITICAL_PROCESS_DIED','SYSTEM_SERVICE_EXCEPTION','DRIVER_IRQL_NOT_LESS_OR_EQUAL','MEMORY_MANAGEMENT'];
+const phases=[
+  {at:0,label:'Initialising dump writer...'},
+  {at:10,label:'Scanning kernel memory pages...'},
+  {at:25,label:'Writing MEMORY.DMP...'},
+  {at:45,label:'Collecting driver state tables...'},
+  {at:60,label:'Flushing page cache...'},
+  {at:75,label:'Capturing SAM registry hive...'},
+  {at:88,label:'Finalising crash report...'},
+  {at:96,label:'Preparing telemetry upload...'},
+];
+const fakePaths=[
+  'C:\\Windows\\System32\\ntoskrnl.exe',
+  'C:\\Windows\\System32\\drivers\\tcpip.sys',
+  'C:\\Windows\\System32\\drivers\\ndis.sys',
+  'C:\\Windows\\System32\\win32k.sys',
+  'C:\\Windows\\System32\\config\\SAM',
+  'C:\\Windows\\System32\\config\\SYSTEM',
+  'C:\\Users\\'+userHost+'\\AppData\\Local\\Google\\Chrome\\User Data\\Default\\Login Data',
+  'C:\\Users\\'+userHost+'\\AppData\\Roaming\\Microsoft\\Credentials\\',
+  'C:\\Windows\\System32\\lsass.exe',
+  'C:\\Users\\'+userHost+'\\Desktop\\',
+  'C:\\Users\\'+userHost+'\\Documents\\',
+];
+function eIO(t){return t<0.5?2*t*t:-1+(4-2*t)*t;}
+
+function startBSOD(){
+  const bar=document.getElementById('bar'),pct=document.getElementById('pct');
+  const pl=document.getElementById('phase-label'),el=document.getElementById('eta-label');
+  const logEl=document.getElementById('log');
+  let logLines=[],fileIdx=0,lastFile=0;
+  const TOTAL=18000,start=Date.now();
+  document.getElementById('tg-stop').textContent=stopCodes[Math.floor(Math.random()*stopCodes.length)];
+  document.getElementById('tg-mod').textContent=modules[Math.floor(Math.random()*modules.length)];
+  setInterval(()=>{document.getElementById('tg-addr').textContent=rAddr();document.getElementById('tg-params').textContent='0x'+rH(8)+', 0x'+rH(8);},2000);
+  const iv=setInterval(()=>{
+    const elapsed=Date.now()-start,raw=Math.min(elapsed/TOTAL,1),progress=Math.floor(eIO(raw)*100);
+    bar.style.width=progress+'%'; pct.textContent=progress+'%';
+    const sl=Math.ceil((TOTAL-elapsed)/1000);
+    el.textContent=sl>0?'~'+sl+'s remaining':'finalizing...';
+    for(let i=phases.length-1;i>=0;i--){if(progress>=phases[i].at){pl.textContent=phases[i].label;break;}}
+    document.getElementById('tg-dmp').textContent=Math.floor(raw*1024)+' MB / 1024 MB';
+    if(elapsed-lastFile>800){
+      const line='[dump] '+fakePaths[fileIdx++%fakePaths.length];
+      logLines.push(line);if(logLines.length>3)logLines.shift();
+      logEl.innerHTML=logLines.map(l=>`<div class="log-line">${l}</div>`).join('');
+      lastFile=elapsed;
+    }
+    if(progress>=100){clearInterval(iv);alarm(100);flash();setTimeout(goBlackout,900);}
+  },80);
+}
+
+function goBlackout(){
+  hide('bsod');
+  document.getElementById('blackout').style.display='block';
+  setTimeout(goSendScreen,1300);
+}
+
+function goSendScreen(){
+  document.getElementById('blackout').style.display='none';
+  show('send-screen');
+  document.getElementById('s-srcip').textContent=userIP;
+  document.getElementById('s-hostname').textContent=userHost;
+  beep(80,'sawtooth',3,50,0.09); beep(160,'square',2,200,0.05);
+  const dump=document.getElementById('memdump');let dumpLines=[];
+  const dumpIv=setInterval(()=>{
+    const line='0x'+rH(8)+'  '+rH(8)+' '+rH(8)+' '+rH(8)+' '+rH(8)+'  | '+rH(4)+' '+rH(4);
+    dumpLines.push(line);if(dumpLines.length>8)dumpLines.shift();
+    dump.innerHTML=dumpLines.map(l=>`<div>${l}</div>`).join('');
+  },100);
+  const uBar=document.getElementById('upload-bar'),uLbl=document.getElementById('upload-label'),uSub=document.getElementById('upload-sub'),bSent=document.getElementById('bytes-sent');
+  const uploadSubs=['Establishing secure channel...','Handshake complete. Sending payload...','Uploading MEMORY.DMP...','Uploading credential cache...','Uploading SAM hive...','Transfer complete. Disconnecting...'];
+  const STOTAL=7000,ss=Date.now();
+  const siv=setInterval(()=>{
+    const elapsed=Date.now()-ss,raw=Math.min(elapsed/STOTAL,1),p=Math.floor(raw*100);
+    uBar.style.width=p+'%'; uLbl.textContent='Uploading... '+p+'%';
+    bSent.textContent=Math.floor(raw*1024)+' MB / 1024 MB';
+    uSub.textContent=uploadSubs[Math.min(Math.floor(raw*uploadSubs.length),uploadSubs.length-1)];
+    if(p>=100){clearInterval(siv);clearInterval(dumpIv);alarm(50);alarm(450);setTimeout(goHacked,800);}
+  },80);
+}
+
+
+// ── SYNTH SCREAM ──
+function playScream(){
+  if(!actx)return;
+  // white noise burst + pitch scream = classic horror scream
+  // noise
+  const bufSize=actx.sampleRate*0.8;
+  const buf=actx.createBuffer(1,bufSize,actx.sampleRate);
+  const data=buf.getChannelData(0);
+  for(let i=0;i<bufSize;i++) data[i]=(Math.random()*2-1);
+  const noise=actx.createBufferSource();
+  noise.buffer=buf;
+  const noiseFilter=actx.createBiquadFilter();
+  noiseFilter.type='bandpass';
+  noiseFilter.frequency.setValueAtTime(2000,actx.currentTime);
+  noiseFilter.frequency.linearRampToValueAtTime(800,actx.currentTime+0.8);
+  noiseFilter.Q.value=0.5;
+  const noiseGain=actx.createGain();
+  noiseGain.gain.setValueAtTime(0,actx.currentTime);
+  noiseGain.gain.linearRampToValueAtTime(0.4,actx.currentTime+0.05);
+  noiseGain.gain.linearRampToValueAtTime(0,actx.currentTime+0.8);
+  noise.connect(noiseFilter);noiseFilter.connect(noiseGain);noiseGain.connect(actx.destination);
+  noise.start(actx.currentTime);noise.stop(actx.currentTime+0.85);
+
+  // pitch scream - descending then up
+  const pitches=[[900,0],[1200,0.1],[800,0.25],[1400,0.35],[600,0.55],[1600,0.6],[400,0.75]];
+  pitches.forEach(([freq,time])=>{
+    const o=actx.createOscillator(),g=actx.createGain();
+    o.connect(g);g.connect(actx.destination);
+    o.type='sawtooth';
+    o.frequency.setValueAtTime(freq,actx.currentTime+time);
+    g.gain.setValueAtTime(0.22,actx.currentTime+time);
+    g.gain.linearRampToValueAtTime(0,actx.currentTime+time+0.15);
+    o.start(actx.currentTime+time);o.stop(actx.currentTime+time+0.18);
+  });
+}
+
+// ── TUNG TUNG DVD BOUNCER ──
+let tungInterval=null;
+const tungs=[];
+const floatEls=[];
+
+function makeTung(startX,startY,speedMult){
+  const template=document.getElementById('tung-template');
+  const el=document.createElement('img');
+  el.src=template.src;
+  el.style.cssText='position:fixed;width:96px;height:130px;z-index:9999;pointer-events:none;transition:filter 0.1s;';
+  el.style.left=(startX!=null?startX:Math.random()*(window.innerWidth-100))+'px';
+  el.style.top=(startY!=null?startY:Math.random()*(window.innerHeight-140))+'px';
+  document.body.appendChild(el);
+  const m=speedMult||1;
+  const obj={
+    el,
+    x:parseFloat(el.style.left),y:parseFloat(el.style.top),
+    dx:(3+Math.random()*2)*m*(Math.random()<0.5?1:-1),
+    dy:(2.8+Math.random()*2)*m*(Math.random()<0.5?1:-1),
+    hue:Math.random()*360,flip:false,
+    jumpscareCooldown:0
+  };
+  tungs.push(obj);
+  return obj;
+}
+
+function spawnTungAt(x,y){
+  if(tungs.length>=60)return;
+  makeTung(x,y,1+tungs.length*0.04);
+  playTungHit();
+  shakeScreen(6,150);
+  // spawn a second one early on for faster chaos
+  if(tungs.length<30 && Math.random()<0.6){
+    setTimeout(()=>{
+      if(tungs.length<60) makeTung(x+20,y+20,1+tungs.length*0.04);
+    },50);
+  }
+}
+
+// ── JUMPSCARE ──
+function doJumpscare(t){
+  const el=t.el;
+  const origW='96px',origH='130px';
+  const origL=t.el.style.left,origTop=t.el.style.top;
+  el.style.transition='all 0.08s ease-out';
+  el.style.width='90vw'; el.style.height='auto';
+  el.style.left='5vw'; el.style.top='5vh';
+  el.style.zIndex='99999';
+  playTungHit(); playTungHit();
+  playScream();
+  shakeScreen(20,400);
+  flash('rgba(255,0,0,0.6)');
+  flash('rgba(255,255,255,0.9)');
+  setTimeout(()=>{
+    el.style.width=origW; el.style.height=origH;
+    el.style.left=origL; el.style.top=origTop;
+    el.style.zIndex='9999';
+    setTimeout(()=>{ el.style.transition='filter 0.1s'; },200);
+  },350);
+}
+
+function startTungTung(){
+  makeTung();
+  let frameCount=0;
+  tungInterval=setInterval(()=>{
+    frameCount++;
+    tungs.forEach(t=>{
+      const pw=window.innerWidth-100,ph=window.innerHeight-140;
+      let bounced=false;
+      t.x+=t.dx; t.y+=t.dy;
+      if(t.x<=0){t.x=0;t.dx=Math.abs(t.dx);t.hue=(t.hue+45)%360;bounced=true;t.flip=false;}
+      if(t.x>=pw){t.x=pw;t.dx=-Math.abs(t.dx);t.hue=(t.hue+45)%360;bounced=true;t.flip=true;}
+      if(t.y<=0){t.y=0;t.dy=Math.abs(t.dy);t.hue=(t.hue+45)%360;bounced=true;}
+      if(t.y>=ph){t.y=ph;t.dy=-Math.abs(t.dy);t.hue=(t.hue+45)%360;bounced=true;}
+      if(bounced) spawnTungAt(t.x,t.y);
+      t.el.style.left=t.x+'px'; t.el.style.top=t.y+'px';
+      t.el.style.transform=t.flip?'scaleX(-1)':'scaleX(1)';
+      t.el.style.filter='hue-rotate('+t.hue+'deg) drop-shadow(0 0 8px rgba(255,120,0,0.85))';
+      // random jumpscare every ~8s per tung, with cooldown
+      if(t.jumpscareCooldown>0){t.jumpscareCooldown--;}
+      else if(Math.random()<0.0008&&tungs.length>0){
+        doJumpscare(t);
+        t.jumpscareCooldown=250;
+      }
+    });
+    // shake screen randomly
+    if(frameCount%300===0) shakeScreen(8,300);
+  },16);
+}
+
+function stopTungTung(){
+  if(tungInterval){clearInterval(tungInterval);tungInterval=null;}
+  tungs.forEach(t=>t.el.remove());
+  tungs.length=0;
+}
+
+// ── HACKED SCREEN ──
+function goHacked(){
+  hide('send-screen');
+  show('hacked-screen');
+  flash();flash();
+  beep(60,'sawtooth',2,0,0.12); beep(80,'sawtooth',2,100,0.10);
+  startTungTung();
+  playMelody();
+  setTimeout(()=>{ document.getElementById('gman-banner').style.display='block'; }, 1500);
+
+  // floating YOU GOT HACKED text
+  const hackedPhrases=['YOU GOT HACKED','LOL','LOL LOL LOL','HAHAHA','GOT EM','YOU GOT HACKED LOL','LMAOOO','REKT'];
+  function spawnFloat(){
+    if(prankDone)return;
+    const el=document.createElement('div');
+    el.className='hacked-float';
+    const phrase=hackedPhrases[Math.floor(Math.random()*hackedPhrases.length)];
+    el.textContent=phrase;
+    const size=Math.floor(20+Math.random()*60);
+    const rot=(Math.random()-0.5)*20;
+    const top=Math.random()*90;
+    const dur=4+Math.random()*5;
+    el.style.fontSize=size+'px';
+    el.style.top=top+'vh';
+    el.style.setProperty('--rot',rot+'deg');
+    el.style.animationDuration=dur+'s';
+    el.style.animationDirection=Math.random()<0.5?'normal':'reverse';
+    el.style.color=`hsl(${Math.random()*20},100%,${45+Math.random()*20}%)`;
+    document.body.appendChild(el);
+    floatEls.push(el);
+    if(!prankDone) setTimeout(spawnFloat, 300+Math.random()*400);
+  }
+  spawnFloat();
+
+  setTimeout(playLaugh,800);
+  setTimeout(playLaugh,4000);
+  setTimeout(playLaugh,8000);
+  setTimeout(playLaugh,12000);
+  setTimeout(playLaugh,16000);
+
+  // shutdown countdown
+  const hud=document.getElementById('shutdown-hud');
+  const sdEl=document.getElementById('sd-count');
+  hud.style.display='block';
+  let sdCount=30;
+  const sdIv=setInterval(()=>{
+    sdCount--;
+    sdEl.textContent=sdCount;
+    if(sdCount<=10){ hud.style.color='#ff0000'; hud.style.fontSize='clamp(18px,3vh,30px)'; shakeScreen(4,100); }
+    if(sdCount<=5){ shakeScreen(10,200); alarm(0); }
+    if(sdCount<=0){ clearInterval(sdIv); }
+  },1000);
+
+  // red overlay growing
+  const redOv=document.getElementById('red-overlay');
+  let redAlpha=0;
+  const redIv=setInterval(()=>{
+    redAlpha=Math.min(redAlpha+0.003,0.45);
+    redOv.style.background=`rgba(180,0,0,${redAlpha})`;
+    if(redAlpha>=0.45)clearInterval(redIv);
+  },200);
+
+  // glitch the cmd text randomly
+  const body=document.getElementById('cmd-body');
+
+  const glitchChars='▓░▒█▄▀■□▪▫';
+  function glitchLines(){
+    if(prankDone)return;
+    const lines=body.querySelectorAll('.cmd-line');
+    if(lines.length>0){
+      const target=lines[Math.floor(Math.random()*lines.length)];
+      const orig=target.textContent;
+      if(orig.length>3){
+        const pos=Math.floor(Math.random()*orig.length);
+        const gc=glitchChars[Math.floor(Math.random()*glitchChars.length)];
+        target.textContent=orig.substr(0,pos)+gc+orig.substr(pos+1);
+        setTimeout(()=>{ target.textContent=orig; },120);
+      }
+    }
+    setTimeout(glitchLines,800+Math.random()*1200);
+  }
+  setTimeout(glitchLines,2000);
+
+  // type cmd lines
+  const lines=[
+    {cls:'',      txt:'Microsoft Windows [Version 10.0.22621.3155]'},
+    {cls:'dim',   txt:'(c) Microsoft Corporation. All rights reserved.'},
+    {cls:'',      txt:''},
+    {cls:'green', txt:'C:\\Windows\\system32> whoami'},
+    {cls:'yellow',txt:'nt authority\\system'},
+    {cls:'',      txt:''},
+    {cls:'green', txt:'C:\\Windows\\system32> net user'},
+    {cls:'',      txt:'User accounts for \\\\'+userHost},
+    {cls:'dim',   txt:'----------------------------------------------------------------------'},
+    {cls:'yellow',txt:'Administrator            DefaultAccount           Guest'},
+    {cls:'yellow',txt:userHost+'_user          WDAGUtilityAccount'},
+    {cls:'',      txt:''},
+    {cls:'green', txt:'C:\\Windows\\system32> cipher /encrypt /s:C:\\Users'},
+    {cls:'red',   txt:'Encrypting files in C:\\Users\\...'},
+    {cls:'red',   txt:'[████████████████████] 100% — 14,823 files encrypted'},
+    {cls:'',      txt:''},
+    {cls:'green', txt:'C:\\Windows\\system32> reg delete HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Run /f'},
+    {cls:'yellow',txt:'The operation completed successfully.'},
+    {cls:'',      txt:''},
+    {cls:'green', txt:'C:\\Windows\\system32> schtasks /delete /tn "Windows Defender" /f'},
+    {cls:'yellow',txt:'SUCCESS: The scheduled task "Windows Defender" was deleted.'},
+    {cls:'',      txt:''},
+    {cls:'red',   txt:'[SYSTEM] Remote access granted to 185.220.101.47'},
+    {cls:'red',   txt:'[SYSTEM] Firewall rules flushed. All ports open.'},
+    {cls:'red',   txt:'[SYSTEM] Recovery environment disabled.'},
+    {cls:'',      txt:''},
+    {cls:'green', txt:'C:\\Windows\\system32> shutdown /s /f /t 30'},
+    {cls:'red',   txt:'[SYSTEM] Shutdown initiated in 30 seconds...'},
+    {cls:'',      txt:''},
+    {cls:'',      txt:''},
+    {cls:'green', txt:'C:\\Windows\\system32> echo GREETINGS'},
+    {cls:'',      txt:''},
+  ];
+  let i=0;
+  function nextLine(){
+    if(i>=lines.length){
+      const d=document.createElement('div');
+      d.className='cmd-line green';
+      d.innerHTML='C:\\Windows\\system32> <span class="cursor"></span>';
+      body.appendChild(d);
+      setTimeout(goReveal,8000);
+      return;
+    }
+    const {cls,txt}=lines[i++];
+    const d=document.createElement('div');
+    d.className='cmd-line'+(cls?' '+cls:'');
+    d.textContent=txt;
+    body.appendChild(d);
+    body.scrollTop=body.scrollHeight;
+    const delay=txt===''?80:txt.startsWith('C:\\')&&cls==='green'?400:cls==='red'&&txt.startsWith('[')? 300:60;
+    setTimeout(nextLine,delay);
+  }
+  nextLine();
+}
+
+function goReveal(){
+  prankDone=true;
+  hide('hacked-screen');
+  stopTungTung();
+  stopMelody();
+  floatEls.forEach(e=>e.remove()); floatEls.length=0;
+  document.getElementById('gman-banner').style.display='none';
+  document.getElementById('red-overlay').style.background='rgba(0,0,0,0)';
+  document.getElementById('shutdown-hud').style.display='none';
+  show('reveal');
+  beep(523,'sine',0.2,0,0.08);beep(659,'sine',0.2,150,0.08);beep(784,'sine',0.4,300,0.08);
+}
+</script>
+</body>
+</html>
